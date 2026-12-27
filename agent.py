@@ -309,7 +309,7 @@ def dialog(message, kind="info", secret=False):
                 "input": "Speak, then say \"okay\" (or \"cancel\")"}[kind]
     if sending and mic["off"] and not muted["on"]:
         hint = "Say \"send it\" or \"backspace\""
-    canvas.create_text(px(32), y + px(18), text=hint, anchor="w", fill="#8e8f93", font=("Segoe UI", 9))
+    note = canvas.create_text(px(32), y + px(18), width=width - px(270), text=hint, anchor="w", fill="#8e8f93", font=("Segoe UI", 9))
     height = max(y + px(60), px(190))
     canvas.config(width=width, height=height)
     window.pictures = [popup_image(width, height, px(30)), popup_image(px(96), px(36), px(18), "#2e2f31", "#3a3b3e")]
@@ -359,6 +359,14 @@ def dialog(message, kind="info", secret=False):
         # for OK, look at every guess: a short word is often not the first one
         yes = any(t in SEND_WORDS for t in said) if sending else any(t in YES or (t and all(w in YES for w in t.replace(",", " ").split()))
                   for t in map(clean, hindi[:3] + english[:3]))
+        if not state["typing"]:
+            heard_words = (english[:1] or hindi[:1] or ["nothing clear"])[0]
+            canvas.itemconfig(note, text=f'Heard: "{heard_words[:40]}"\n{hint}')
+        if kind == "info":  # only an OK button, so closing it is harmless
+            guesses = [clean(t) for t in hindi[:3] + english[:3]]
+            yes = yes or any(w in YES for t in guesses for w in t.split())
+            short = not guesses and state.get("seconds", 9) < 1.8 and time.time() - state["opened"] > 2
+            yes = yes or short  # a short word that could not be made out
         if state["typing"]:
             ranges = box.tag_ranges("live")
             preview = box.get("live.first", "live.last").strip() if ranges else ""
@@ -790,6 +798,8 @@ def find_app(name):
 
 def act(a):
     """Do one action and return a result for the model."""
+    if a.get("action") == "open_app":
+        context.update(app=str(a.get("name", "")), at=time.time())
     reason = locked(a)
     if reason:
         return reason
@@ -1014,7 +1024,7 @@ def run(job):
         try:
             using = ready[0]
             status("Thinking")
-            task = job["task"] + "".join(f"\nLater instruction: {x}" for x in job["extra"])
+            task = job.get("full", job["task"]) + "".join(f"\nLater instruction: {x}" for x in job["extra"])
             reply = think_or_stop(task, history)
             if reply is None:
                 return status("Stopped")
@@ -1418,7 +1428,8 @@ def clear_request(text, english=""):
 
 
 def add_task(task, urgent=False, typed=False):
-    job = {"task": task, "history": [], "notes": [], "extra": [], "plan": "", "typed": typed}
+    job = {"task": task, "history": [], "notes": [], "extra": [], "plan": "", "typed": typed,
+           "full": with_context(task)}
     with lock:
         if urgent:
             jobs.appendleft(job)
@@ -1496,7 +1507,7 @@ def classify(text):
                 model=p["model"], timeout=15, extra_body=p["extra"],
                 **({} if p["key_name"] == "Claude" else {"temperature": 0}),
                 messages=[{"role": "system", "content": ROUTER},
-                          {"role": "user", "content": f"The user taught you: {taught()}\nRunning task: {running}\nEarlier: {list(recent_heard)}\nHeard: {text}"}],
+                          {"role": "user", "content": f"The user taught you: {taught()}\nRunning task: {running}\nApp in front: {window_title()[:80]}\nEarlier: {list(recent_heard)}\nHeard: {text}"}],
             ).choices[0].message.content or ""
             reply = reply.split("</think>")[-1]
             limited.pop(p["name"], None)
@@ -1522,7 +1533,7 @@ def obvious(text):
     if NAME.match(text):
         return current is None
     return current is None and len(text.split()) <= 8 and bool(re.search(
-        r"^(open|search|play)\b|(खोलो|खोल दो|चलाओ|ढूंढो|kholo|chalao)$", text.strip(" .!।"), re.I))
+        r"^(open|search|play|write|type|close)\b|(खोलो|खोल दो|चलाओ|ढूंढो|लिखो|बनाओ|दिखाओ|kholo|chalao|likho|banao|dikhao)$", text.strip(" .!।"), re.I))
 
 
 def sort_one():
@@ -1655,6 +1666,105 @@ def instant(text):
     return True
 
 
+context = {"app": "", "at": 0, "write_until": 0}  # what the user is working in
+BROWSERS = re.compile(r"chrome|edge|firefox|brave|opera", re.I)
+WRITE = re.compile(r"(?:(?:please )?(?:write|type)(?: down)?|likho|लिखो)(?:$|[ ,:]+(.*))|(.+?) (?:likho|likh do|लिखो|लिख दो)", re.I)
+SEARCH = re.compile(r"(?:please )?(?:search(?: for)?|google) (.+)|(.+?) (?:search karo|search kar do|सर्च करो|सर्च कर दो)", re.I)
+NEEDS_THOUGHT = re.compile(r"^(a|an|me|my|some)\b|\b(about|essay|letter|poem|code|story|e-?mail|message|list|program|reply|summary)\b", re.I)
+ELSEWHERE = re.compile(r"\b(youtube|file|files|folder|whatsapp|on my|in the|in my)\b", re.I)
+
+
+def find_window(name):
+    """The first visible window whose title has this name."""
+    user32, found = ctypes.windll.user32, []
+    name = name.lower().replace("google ", "").replace("microsoft ", "")
+
+    def look(window, _):
+        text = ctypes.create_unicode_buffer(300)
+        user32.GetWindowTextW(window, text, 300)
+        if name in text.value.lower() and user32.IsWindowVisible(window):
+            found.append(window)
+        return not found
+
+    user32.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(look), 0)
+    return found[0] if found else None
+
+
+def active_app():
+    """The app in front. One that was just opened and is not in front yet is brought there."""
+    title = "" if own_window() else window_title()
+    wanted = context["app"]
+    recent = wanted and time.time() - context["at"] < 600
+    just_opened = wanted and time.time() - context["at"] < 8
+    if recent and (not title or just_opened and wanted.lower() not in title.lower()):
+        window = find_window(wanted)
+        if window:
+            ctypes.windll.user32.ShowWindow(window, 9)
+            ctypes.windll.user32.SetForegroundWindow(window)
+            time.sleep(0.3)
+            title = window_title()
+    return title
+
+
+def paste_in_front(text, search=False):
+    keys = ["ctrl", "l"] if search else ["ctrl", "v"]
+    if locked({"action": "key", "keys": keys}) or locked({"action": "type", "text": text}):
+        return False
+    if search:
+        pyautogui.hotkey("ctrl", "l")
+    pyperclip.copy(text)
+    pyautogui.hotkey("ctrl", "v")
+    if search:
+        pyautogui.press("enter")
+    return True
+
+
+def follow_up(text, english=""):
+    """'write ...' or 'search ...' goes straight into the app in front, without the AI."""
+    waiting = time.time() < context["write_until"]
+    context["write_until"] = 0
+    for said in (english, text):
+        said = NAME.sub("", said or "").strip(" .,!?।")
+        search, write = SEARCH.fullmatch(said), WRITE.fullmatch(said)
+        if search or write:
+            break
+    title = active_app()
+    if not title:
+        return False
+    if search:
+        what = (search.group(1) or search.group(2)).strip()
+        if not BROWSERS.search(title) or ELSEWHERE.search(what) or not paste_in_front(what, search=True):
+            return False
+    else:
+        if write:
+            what = (write.group(1) or write.group(2) or "").strip()
+            what = re.sub(r"^(?:this|that|ye|yeh|ये|यह)\b[ ,:]*", "", what, flags=re.I)
+            if not what:  # "write this" ... pause ... the words
+                context["write_until"] = time.time() + 20
+                show("Say what to write")
+                return True
+            if NEEDS_THOUGHT.search(what) or ELSEWHERE.search(what) or re.search("notepad", what, re.I):
+                return False  # the AI has to compose it, or go to another app
+        elif waiting and not quick_command(text):
+            what = text
+        else:
+            return False
+        if not paste_in_front(what):
+            return False
+    show("Done: " + what)
+    return True
+
+
+def with_context(task):
+    front = "" if own_window() else window_title()
+    if not front and time.time() - context["at"] < 600:
+        front = context["app"]
+    if not front:
+        return task
+    return (f"{task} (Context: the app in front is {json.dumps(front[:80], ensure_ascii=False)}. If the command "
+            "names no other app, it is a follow-up: do it there and do not open the app again.)")
+
+
 def safe_instant(*hearings):
     try:
         return any(h and instant(h) for h in hearings)
@@ -1707,7 +1817,9 @@ def transcriber():
     def hear(audio, language):
         try:
             try:
-                found = recogniser.recognize_google(audio, language=language, show_all=True)
+                hush = bytes(int(audio.sample_rate * 0.3) * audio.sample_width)
+                clear = sr.AudioData(hush + audio.frame_data + hush, audio.sample_rate, audio.sample_width)
+                found = recogniser.recognize_google(clear, language=language, show_all=True)
             except sr.UnknownValueError:
                 return []  # noise, no words
             if not found:
@@ -1728,14 +1840,17 @@ def transcriber():
         results, word = {}, None
         for _ in range(2):
             try:
-                language, found = answers.get(timeout=10)
+                language, found = answers.get(timeout=2 if any(results.values()) else 10)
             except queue.Empty:
-                show("Speech service is slow, please say it again")
+                if not any(results.values()):
+                    show("Speech service is slow, please say it again")
                 break
             results[language] = found
             word = mute_word(found, found[:1])
             if word:
                 break
+            if dialogs and not dialogs[-1]["typing"] and any(t.strip(" .,!?।").lower() in YES | NO for t in found):
+                break  # the popup has its answer
         return results, word
 
     while True:
@@ -1758,6 +1873,7 @@ def transcriber():
                         ui(box["close"], False)
                     else:
                         show("Heard: " + " / ".join(eng[:1] + hindi[:1] or ["nothing clear"]))
+                        box["seconds"] = len(audio.frame_data) / (audio.sample_rate * audio.sample_width)
                         ui(box["hear"], hindi, eng)
                 continue
             text, english = choose_text(hindi, eng), (eng or [""])[0]
@@ -1788,6 +1904,8 @@ def transcriber():
             elif command == "go":
                 resume()
             elif current is None and not jobs and safe_instant(text, english):
+                continue
+            elif current is None and not jobs and follow_up(text, english):
                 continue
             else:
                 guesses = " / ".join(hindi) if re.search("[\u0900-\u097f]", text) else ""
@@ -1830,8 +1948,12 @@ def dictate(source, recogniser, alive, box):
 
     def preview(audio, number):
         try:
-            hindi = recognise(recogniser, audio, "hi-IN")
+            found = {}
+            other = threading.Thread(target=lambda: found.update(hi=recognise(recogniser, audio, "hi-IN")), daemon=True)
+            other.start()
             english = recognise(recogniser, audio, "en-IN")
+            other.join(3)
+            hindi = found.get("hi", [])
             if (hindi or english) and box["utterance"] == number:
                 ui(lambda: box["open"] and box["utterance"] == number
                    and box["write"](choose_text(hindi, english), False))
@@ -1851,8 +1973,8 @@ def dictate(source, recogniser, alive, box):
         frames.append(data)
         peak = max(peak, level)
         quiet = 0 if loud and level > peak * 0.2 else quiet + step  # far below the voice is a pause
-        finished = quiet >= 0.8 or len(frames) * step >= 12
-        if finished or (not box["busy"] and time.time() - last >= 0.9):
+        finished = quiet >= 0.6 or len(frames) * step >= 12
+        if finished or (not box["busy"] and time.time() - last >= 0.6):
             audio = sr.AudioData(b"".join(frames), source.SAMPLE_RATE, source.SAMPLE_WIDTH)
             if finished:
                 box["utterance"] += 1
@@ -1876,7 +1998,7 @@ def listen(recogniser, alive):
                         dictate(source, recogniser, alive, dialogs[-1])
                         continue
                     try:
-                        audio = recogniser.listen(source, timeout=1, phrase_time_limit=8)
+                        audio = recogniser.listen(source, timeout=1, phrase_time_limit=3 if dialogs else 8)
                     except sr.WaitTimeoutError:
                         continue  # silence
                     if alive.is_set():
@@ -1898,12 +2020,14 @@ def check_mic(listener):
 def start_mic(button):
     try:
         recogniser = sr.Recognizer()
-        recogniser.pause_threshold = 0.55  # silence that ends a sentence
+        recogniser.pause_threshold = 0.5  # silence that ends a sentence
+        recogniser.phrase_threshold = 0.1  # the usual 0.3 throws away a quick "okay"
+        recogniser.non_speaking_duration = 0.4
         source = sr.Microphone()
         with source:
             recogniser.adjust_for_ambient_noise(source, duration=0.6)
         # not so low that noise never ends a sentence, not so high that it goes deaf
-        recogniser.energy_threshold = min(max(recogniser.energy_threshold * 1.2, 150), 1500)
+        recogniser.energy_threshold = min(max(recogniser.energy_threshold * 1.2, 150), 900)
         recogniser.dynamic_energy_threshold = True  # keeps following the room noise
         mic["sound"] = 0
         alive = threading.Event()
