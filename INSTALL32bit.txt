@@ -1,0 +1,279 @@
+﻿Workin 1.0 (32-bit): how to install and set up
+
+Workin controls your computer: it moves the mouse, types, opens apps, writes files and runs some commands. AI can make mistakes. Watch it while it works and do not use it for banking, passwords or private files.
+
+While it works, screenshots of your screen and your instructions are sent to OpenAI, Google or Anthropic. While the mic is on, speech audio is sent to Google to turn it into text.
+
+You need your own API key. The AI service may charge you.
+
+WHAT YOU NEED
+1. Windows 10 (32-bit), internet and a microphone.
+2. Python 3.13 (32-bit) from python.org. Keep the default options, including the py launcher and tcl/tk.
+3. An API key from OpenAI (platform.openai.com), Google (aistudio.google.com) or Anthropic (platform.claude.com).
+
+INSTALL PYTHON
+1. Go to python.org/downloads and download Python 3.13 for Windows (32-bit, the "Windows installer (32-bit)" file).
+2. Run the installer. Tick "Add python.exe to PATH" and keep the py launcher and tcl/tk options on.
+3. Open Command Prompt (press the Windows key, type cmd, press Enter) and check it: py -3.13-32 --version
+
+INSTALL
+1. Right-click the zip, choose Extract All and pick a folder you will keep. Do not run it from inside the zip.
+2. Double-click Workin Setup, then click Install. Wait for it to finish.
+3. Click Open Workin. Later, open it from the Start menu.
+4. Do not move or delete the folder: the app runs from it.
+
+OR RUN IT FROM COMMAND PROMPT
+1. Extract the zip, open the Workin folder, click the address bar, type cmd and press Enter.
+2. Install the libraries (once): py -3.13-32 -m pip install --prefer-binary openai pyautogui pillow pyperclip openpyxl SpeechRecognition pyaudio
+3. Run the app: py -3.13-32 agent32bit.py
+4. Optional, open the setup window instead: py -3.13-32 "Workin Setup 32bit.pyw"
+5. Do not open Command Prompt as administrator. Keep it open while the app runs.
+
+FIRST RUN
+1. Paste your key when asked. Press Cancel for a service you do not use.
+2. Choose a model from the list in the bar.
+3. Test: type "open Notepad and write hello" and press Enter.
+
+COMMANDS
+1. stop, continue, mute, unmute
+2. keys: add or change API keys
+3. clear project, clear saved queries
+
+PROBLEMS
+1. Setup fails: close Workin, try again, and check setup_log.txt.
+2. No voice heard: allow microphone access for desktop apps in Windows Settings.
+3. Do not run Workin as administrator.
+
+YOUR MONTHLY TOP-UP PLANS: OPENAI, GOOGLE AND CLAUDE
+Plan A: Rs 500 on each. Plan B: Rs 1,000 on each. Plans C, D and E put Rs 2,000 on one service (OpenAI, Claude or Google) and Rs 1,000 on each of the other two.
+The estimates use GPT-6 Luna, Gemini 3.1 Flash-Lite and Claude Haiku 5.5. Daily work and days are over a 30-day month. Check your real spending in the first few days.
+Note for Plan A: the usual minimum top-up is US$5, which is about Rs 550 with tax, and it may be higher for some accounts. Rs 500 may not be accepted, so check the amount on the payment page.
+
+Item: OpenAI top-up
+Plan A: Rs 500
+Plan B: Rs 1,000
+Plan C: Rs 2,000
+Plan D: Rs 1,000
+Plan E: Rs 1,000
+
+Item: Google top-up
+Plan A: Rs 500
+Plan B: Rs 1,000
+Plan C: Rs 1,000
+Plan D: Rs 1,000
+Plan E: Rs 2,000
+
+Item: Claude top-up
+Plan A: Rs 500
+Plan B: Rs 1,000
+Plan C: Rs 1,000
+Plan D: Rs 2,000
+Plan E: Rs 1,000
+
+Item: Total a month
+Plan A: Rs 1,500
+Plan B: Rs 3,000
+Plan C: Rs 4,000
+Plan D: Rs 4,000
+Plan E: Rs 4,000
+
+Item: Steps a month
+Plan A: 16,500
+Plan B: 33,000
+Plan C: 46,800
+Plan D: 46,800
+Plan E: 38,300
+
+Item: Steps a day
+Plan A: 500
+Plan B: 1,100
+Plan C: 1,600
+Plan D: 1,600
+Plan E: 1,300
+
+Item: Daily work, non-stop
+Plan A: 0.8 hours
+Plan B: 1.5 hours
+Plan C: 2.2 hours
+Plan D: 2.2 hours
+Plan E: 1.8 hours
+
+Item: Daily work, with pauses
+Plan A: 1.5 hours
+Plan B: 3.1 hours
+Plan C: 4.3 hours
+Plan D: 4.3 hours
+Plan E: 3.5 hours
+
+Item: Days at 2 hours, non-stop
+Plan A: 11 of 30
+Plan B: 22 of 30
+Plan C: 30 of 30
+Plan D: 30 of 30
+Plan E: 26 of 30
+
+Item: Days at 2 hours, with pauses
+Plan A: 22 of 30
+Plan B: 30 of 30
+Plan C: 30 of 30
+Plan D: 30 of 30
+Plan E: 30 of 30
+
+PAYMENT PLANS: HOW TO READ THEM
+A step is one screenshot and one reply. These are estimates checked on 27 December 2026, not measured results: 5,000 input and 300 output tokens per step, Rs 92.92 per US dollar, and about 18% tax, so Rs 1,000 gives about US$9.
+Non-stop means one step every 5 seconds. With pauses means one step every 10 seconds. Long tasks, extra thinking or price changes will change the results. You pay only when a request is sent.
+
+MODEL PRICES
+
+Model: GPT-6 Luna
+Input / output (US$ per 1M tokens): $0.10 / $0.50
+Cost per step (US$): 0.00065
+Steps per Rs 1,000: 13,800
+
+Model: Gemini 3.1 Flash-Lite
+Input / output (US$ per 1M tokens): $0.25 / $1.50
+Cost per step (US$): 0.00170
+Steps per Rs 1,000: 5,300
+
+Model: Gemini 3.5 Flash-Lite
+Input / output (US$ per 1M tokens): $0.30 / $2.50
+Cost per step (US$): 0.00225
+Steps per Rs 1,000: 4,000
+
+Model: GPT-6.1 Terra
+Input / output (US$ per 1M tokens): $1.00 / $5.00
+Cost per step (US$): 0.00650
+Steps per Rs 1,000: 1,400
+
+MONTHLY BUDGETS
+OpenAI money is counted on GPT-6 Luna and Google money on Gemini 3.1 Flash-Lite. Using GPT-6.1 Terra often will use up the money much faster.
+
+Monthly plan: Rs 1,000 OpenAI + Rs 1,000 Google
+Steps a month: 19,100
+Steps a day (30 days): 600
+Work a day, non-stop: 53 min
+Work a day, with pauses: 1.8 hours
+Days at 2 hours, non-stop: 13 days
+
+Monthly plan: Rs 1,500 OpenAI + Rs 500 Google
+Steps a month: 23,400
+Steps a day (30 days): 800
+Work a day, non-stop: 65 min
+Work a day, with pauses: 2.2 hours
+Days at 2 hours, non-stop: 16 days
+
+Monthly plan: Rs 2,000 OpenAI only
+Steps a month: 27,700
+Steps a day (30 days): 900
+Work a day, non-stop: 77 min
+Work a day, with pauses: 2.6 hours
+Days at 2 hours, non-stop: 19 days
+
+Monthly plan: Rs 2,000 OpenAI + Rs 1,000 Google
+Steps a month: 33,000
+Steps a day (30 days): 1,100
+Work a day, non-stop: 92 min
+Work a day, with pauses: 3.1 hours
+Days at 2 hours, non-stop: 22 days
+
+HOW TO PAY: OPENAI
+1. Sign in at platform.openai.com and open Settings, then Billing.
+2. Add a card with international online payments turned on, and buy credit. Start with US$5.
+3. Keep auto-recharge off. Create a key under API keys. A ChatGPT subscription does not pay for API use.
+
+HOW TO PAY: GOOGLE
+1. Sign in at aistudio.google.com, open your project and choose Set up billing.
+2. Buy prepaid credit. The minimum is usually US$5 and may be higher for some accounts.
+3. In India the setup may ask for a Rs 15,000 AutoPay mandate. It is an upper limit for automatic payments, not an immediate charge. Keep auto-reload off. Do not approve it if you are unsure.
+4. Check your balance after paying, and check your spending after 2 or 3 days.
+
+CLAUDE: PRICE AND SETUP
+Workin now includes Claude Haiku 5.5. It reads screenshots and decides what to click and type, and Workin does the action. It has not been tested with a real key yet. Sonnet and Opus are listed for comparison and are not in the app.
+Rs 1,000 on Haiku gives about 13,800 steps (about 460 a day for 30 days). Rs 2,000 gives about 27,700 (about 920 a day). These use the same assumptions as above. Haiku can think before it replies and may count more tokens, so real use may cost more. Requests longer than 100,000 tokens cost five times as much.
+1. Sign in at platform.claude.com. A claude.ai subscription or free plan does not include API use.
+2. Open Billing and buy a small amount of credit first. Keep auto-reload off.
+3. Open API keys, create a key and copy it. Never share it.
+4. Start Workin and paste it when asked for the Claude key, or type keys in the bar. Press Cancel to skip Claude.
+5. Click the model name in the bar and choose Claude Haiku. Test: open Notepad and write hello.
+
+Claude model: Claude Haiku 5.5 (in Workin)
+Input / output (US$ per 1M tokens): $0.10 / $0.50
+Steps per Rs 1,000: 13,800
+Best for: Everyday tasks, low cost
+
+Claude model: Claude Sonnet 5.6
+Input / output (US$ per 1M tokens): $2.00 / $10.00
+Steps per Rs 1,000: 700
+Best for: Harder coding and long tasks
+
+Claude model: Claude Opus 5.6
+Input / output (US$ per 1M tokens): $4.00 / $20.00
+Steps per Rs 1,000: 300
+Best for: The hardest work
+
+GOOGLE FREE TIER
+You can create a key at aistudio.google.com without a card and without turning on billing. Gemini 3.5 Flash-Lite and 3.1 Flash-Lite are on the free tier.
+Reported limits for each Flash-Lite model are about 10 to 15 requests a minute and 500 a day. Google can change them, so check the Rate limits page in AI Studio. If each model allows 500, the two give up to about 1,000 steps a day.
+Daily limits reset at midnight Pacific time (1:30 pm India time in winter). Limits are per project, so a second key in the same project adds nothing. Once billing is on for a project, its use is paid.
+PRIVACY: on the free tier Google uses what you send, including screenshots, to improve its products, and human reviewers may read it. Do not use the free tier with passwords, banking, client work or private files.
+
+FREE SETUP: OLLAMA AND THE GOOGLE FREE TIER
+Ollama runs a model on your own PC, with no API bill. Google free tier can be the backup, within its daily limits. A small local model is much slower and makes more mistakes than the paid models.
+Needs: 64-bit Windows 10 (22H2 or newer) or Windows 11, at least 8 GB RAM (16 GB is better) and about 10 GB free disk space. Ollama does not run on 32-bit Windows: on a 32-bit PC, use the Google free tier only.
+1. Install Ollama from ollama.com/download.
+2. Open Command Prompt and download a model that can read screenshots (about 3.3 GB): ollama pull qwen3-vl:4b
+3. Give it enough memory for long instructions: setx OLLAMA_CONTEXT_LENGTH 8192  Then quit Ollama from the taskbar and open it again.
+4. Extract the Workin folder. Go to claude.ai, start a new chat and upload agent32bit.py from that folder (or the folder as a zip, if it is accepted). Never upload your API key files.
+5. Copy this message to Claude:
+Add Ollama to this agent as a new model called "Ollama" in PROVIDERS. Use the address http://localhost:11434/v1, the model qwen3-vl:4b, any text as the key, and do not ask me for a key. Allow at least 300 seconds for a reply, do not send cloud-only settings to it, keep my other models and features, test what you can and give me the full agent32bit.py.
+6. Download the new agent32bit.py, replace the old one in the folder, then run Workin Setup and click Install again.
+7. Start Workin. Press Cancel when it asks for the OpenAI and Claude keys. Paste a Google key from a project with billing turned off.
+8. Choose Ollama from the model list and test: open Notepad and write hello.
+Notes: your commands to Ollama stay on your PC, but voice still goes to Google speech, and if the agent switches to Google free tier, Google may use what you send. Claude free plan has its own message limits.
+
+ALL COMMANDS
+
+Start, stop and microphone
+- stop, ruko, roko, band karo, bas karo: Pause the work
+- continue, resume, jari rakho, carry on: Resume the work
+- mute / unmute: Ignore voice / listen again
+- computer ... (optional): Say it first to show you mean Workin
+
+Quick actions (by voice, when no task is running)
+- open Notepad, Notepad kholo: Open an app
+- minimise, minimise karo: Minimise the window in front
+- show desktop: Show the desktop
+- scroll up / down, upar karo, niche karo: Scroll
+- new tab, copy, paste, save, undo: Use that shortcut
+- go back, piche jao: Go back
+- volume up / down: Change the volume
+- backspace, backspace 4: Delete the last word, or the last 4 words
+
+WhatsApp
+- send message to Ravi, Ravi ko message bhejo: Open a message popup for Ravi
+- send message to this person: Send in the chat that is open
+
+In a message popup
+- send it, send, okay, bhej do (on its own): Send the message
+- cancel, no: Close without sending
+
+In other popups
+- okay: Press OK
+- yes / no, cancel: Answer a question
+- okay at the end of your words: Submit what you said
+- clear, clear all: Empty the writing box
+
+Backspace in any writing popup
+- backspace: Delete the last word
+- backspace 4, backspace chaar: Delete the last 4 words
+- backspace all, backspace it all: Delete everything (also in the app in front)
+- backspace Radhika: Delete the last "Radhika"
+- backspace hello Radhika how are you: Delete that whole sentence
+- Radhika mitao, Radhika hatao: The same in Hindi (also works in Hindi script)
+
+Saving, memory and keys
+- save my project: Save the last project, then say its name
+- clear project: Choose a project to move to the Recycle Bin
+- clear saved queries: Forget saved tasks
+- remember ...: Keep a fact for later
+- keys (type it): Add or change API keys
