@@ -266,6 +266,7 @@ In other popups
 Backspace in any writing popup
 - backspace: Delete the last word
 - backspace 4, backspace chaar: Delete the last 4 words
+- backspace all, backspace it all: Delete everything (also in the app in front)
 - backspace Radhika: Delete the last "Radhika"
 - backspace hello Radhika how are you: Delete that whole sentence
 - Radhika mitao, Radhika hatao: The same in Hindi (also works in Hindi script)

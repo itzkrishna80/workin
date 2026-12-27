@@ -174,6 +174,7 @@ Never delete files, send messages or pay for anything unless the task asks for i
 
 
 dialogs = []  # open popups; the last one gets the voice
+closed = {"at": 0}  # when a popup last closed
 YES = {"okay", "ok", "okey", "oke", "okk", "o k", "o.k", "ओक्के", "ऑके", "ओ के", "send", "send it", "bhejo", "भेजो", "yes", "yes okay", "done", "haan", "ha", "ओके", "ओक", "ठीक है", "हाँ", "हां", "यस", "डन"}
 NO = {"cancel", "no", "close", "nahi", "nahin", "नहीं", "नो", "कैंसल", "कैंसिल", "रहने दो"}
 OK_WORD = r"(?:okay|okey|oke|okk|ok|o\.k\.?|o k|ओके|ओक्के|ऑके|ओकेय|ओक|ओ के)"
@@ -181,7 +182,7 @@ OK_END = re.compile(rf"(?:^|[\s,.!?।])(?:{OK_WORD}[\s,.!?।]*)+$", re.I)  # o
 CLEAR_TEXT = {"clear", "clear all", "delete all", "क्लियर", "साफ करो", "mita do", "मिटा दो"}
 
 
-BACKSPACE = re.compile(r"(?:back ?spaces?|back ?spase|back ?scape|बैक ?स्पेस)(?: (.+))?")
+BACKSPACE = re.compile(r"(?:(?:back|black|bag) ?(?:spaces?|spase|scape)|backspacing|बैक ?स्पेस)(?: (.+))?")
 BACKSPACE_AFTER = re.compile(r"(.+?) (?:back ?space|बैक ?स्पेस|mitao|mita do|hatao|hata do|मिटाओ|मिटा दो|हटाओ|हटा दो)")
 SEND_WORDS = {"send", "send it", "send this", "send message", "send the message", "okay", "ok", "okey", "ओके",
               "bhejo", "bhej do", "भेजो", "भेज दो", "सेंड", "सेंड इट", "सेंड करो"}
@@ -201,10 +202,13 @@ def word_count(said, text=""):
 
 def edit_words(text, said):
     """The text after a backspace command, or None if it was not one."""
+    said = tidy(said)
     m = BACKSPACE.fullmatch(said) or BACKSPACE_AFTER.fullmatch(said)
     if not m:
         return None
     target = (m.group(1) or "").strip()
+    if target in ALL_WORDS:
+        return ""
     words = list(re.finditer(WORD, text))
     count = word_count(target, text) if target else 1
     if count is not None:  # the last words
@@ -270,6 +274,53 @@ def popup_image(width, height, radius, outside="#010203", inside="#2e2f31"):
     return ImageTk.PhotoImage(small)
 
 
+# Windows' own offline recogniser, listening only for the popup's words
+SPOTTER = """
+Add-Type -AssemblyName System.Speech
+$e = New-Object System.Speech.Recognition.SpeechRecognitionEngine
+$c = New-Object System.Speech.Recognition.Choices
+$c.Add([string[]]@(WORDS))
+$b = New-Object System.Speech.Recognition.GrammarBuilder
+$b.Culture = $e.RecognizerInfo.Culture
+$b.Append($c)
+$g = New-Object System.Speech.Recognition.Grammar($b)
+$g.Name = 'popup'
+$e.LoadGrammar($g)
+$e.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar))
+$e.SetInputToDefaultAudioDevice()
+[Console]::Out.WriteLine('READY')
+while ($true) {
+  $r = $e.Recognize()
+  if ($r -and $r.Grammar.Name -eq 'popup' -and $r.Confidence -ge LEVEL) { [Console]::Out.WriteLine($r.Text) }
+}
+"""
+
+
+def spot_words(state, sending):
+    """Press OK or Cancel when Windows itself hears the word."""
+    words = "'send it','send','okay','cancel'" if sending else "'okay','ok','cancel'"
+    script = SPOTTER.replace("WORDS", words).replace("LEVEL", "0.85" if sending else "0.7")
+    try:
+        process = subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as e:
+        return log_error(e)
+    state["spotter"] = process
+    if not state["open"]:
+        process.kill()
+
+    def read():
+        for line in process.stdout:
+            word = line.strip()
+            if word == "READY":
+                state["spotting"] = True
+            elif word and not muted["on"]:
+                ui(lambda: state["open"] and state["close"](word != "cancel"))
+
+    threading.Thread(target=read, daemon=True).start()
+
+
 def dialog(message, kind="info", secret=False):
     """Show a rounded popup and wait. info: None, yesno: True or False, input: text or None."""
     k = root.winfo_fpixels("1i") / 96
@@ -323,6 +374,9 @@ def dialog(message, kind="info", secret=False):
         if not state["open"]:
             return
         state["open"] = False
+        closed["at"] = time.time()
+        if state.get("spotter"):
+            state["spotter"].kill()
         if kind == "yesno":
             result["value"] = accept
         elif kind == "input" and accept:
@@ -359,7 +413,7 @@ def dialog(message, kind="info", secret=False):
         # for OK, look at every guess: a short word is often not the first one
         yes = any(t in SEND_WORDS for t in said) if sending else any(t in YES or (t and all(w in YES for w in t.replace(",", " ").split()))
                   for t in map(clean, hindi[:3] + english[:3]))
-        if not state["typing"]:
+        if hint:
             heard_words = (english[:1] or hindi[:1] or ["nothing clear"])[0]
             canvas.itemconfig(note, text=f'Heard: "{heard_words[:40]}"\n{hint}')
         if kind == "info":  # only an OK button, so closing it is harmless
@@ -367,6 +421,10 @@ def dialog(message, kind="info", secret=False):
             yes = yes or any(w in YES for t in guesses for w in t.split())
             short = not guesses and state.get("seconds", 9) < 1.8 and time.time() - state["opened"] > 2
             yes = yes or short  # a short word that could not be made out
+        if (state["typing"] and not sending and not state.get("spotting") and not (hindi or english)
+                and state.get("seconds", 9) < 1.8 and box.get("1.0", "end-1c").strip()
+                and not box.tag_ranges("live")):
+            yes = True
         if state["typing"]:
             ranges = box.tag_ranges("live")
             preview = box.get("live.first", "live.last").strip() if ranges else ""
@@ -411,6 +469,9 @@ def dialog(message, kind="info", secret=False):
     if box:
         box.focus_set()
     dialogs.append(state)
+    # never for yes/no: a wrong guess there could approve a payment
+    if kind != "yesno" and not secret and mic["off"] and not muted["on"]:
+        spot_words(state, sending)
     window.wait_window()
     return result["value"]
 
@@ -824,6 +885,7 @@ def do(a):
     elif kind == "type":
         pyperclip.copy(a["text"])  # pasting also handles Hindi text
         pyautogui.hotkey("ctrl", "v")
+        note_typed(a["text"])
     elif kind == "key":
         pyautogui.hotkey(*a["keys"])
     elif kind == "drag":
@@ -1583,7 +1645,7 @@ def sorter():
             sort_one()
         except Exception as e:
             log_error(e)
-            show("Something went wrong, please say it again")
+            show(f"Error: {type(e).__name__}: {e}"[:110])
 
 
 DICTIONARY = Path(__file__).with_name("conversational_hindi_dictionary.txt")
@@ -1714,6 +1776,8 @@ def paste_in_front(text, search=False):
         pyautogui.hotkey("ctrl", "l")
     pyperclip.copy(text)
     pyautogui.hotkey("ctrl", "v")
+    if not search:
+        note_typed(text)
     if search:
         pyautogui.press("enter")
     return True
@@ -1763,6 +1827,79 @@ def with_context(task):
         return task
     return (f"{task} (Context: the app in front is {json.dumps(front[:80], ensure_ascii=False)}. If the command "
             "names no other app, it is a follow-up: do it there and do not open the app again.)")
+
+
+ALL_WORDS = {"all", "it all", "all of it", "everything", "all text", "सब", "सारा", "पूरा", "sab", "sara", "pura"}
+
+
+def tidy(said):
+    """'Back space, how are you.' -> 'back space how are you'"""
+    return " ".join(re.sub(r"[,.:;!?।]+", " ", NAME.sub("", said or "")).split()).lower()
+
+
+def note_typed(text):
+    """Remember what was typed into this window, so it can be taken back."""
+    window = ctypes.windll.user32.GetForegroundWindow()
+    if context.get("window") != window:
+        context["typed"], context["window"] = "", window
+    context["typed"] += text
+
+
+def app_backspace(text, english=""):
+    """A spoken backspace command, done in the app in front. False if it was not one."""
+    for said in map(tidy, (english, text)):
+        m = BACKSPACE.fullmatch(said) or BACKSPACE_AFTER.fullmatch(said)
+        if m:
+            break
+    else:
+        return False
+    context["write_until"] = 0  # a command, never words to write
+    title = active_app()
+    if not title or locked({"action": "key", "keys": ["ctrl", "backspace"]}):
+        show("Click the place to erase first")
+        return True
+    target = (m.group(1) or "").strip()
+    typed = context.get("typed", "") if context.get("window") == ctypes.windll.user32.GetForegroundWindow() else ""
+    count = word_count(target, typed) if target else 1
+    if target in ALL_WORDS:
+        pyautogui.hotkey("ctrl", "a")
+        pyautogui.press("backspace")
+        context["typed"] = ""
+    elif count is not None:
+        for _ in range(min(count, 50)):
+            pyautogui.hotkey("ctrl", "backspace")
+        context["typed"] = edit_words(typed, said) or ""
+    elif "notepad" in title.lower():  # plain text: read it, change it, put it back
+        pyperclip.copy("")
+        pyautogui.hotkey("ctrl", "a")
+        pyautogui.hotkey("ctrl", "c")
+        time.sleep(0.2)
+        old = pyperclip.paste()
+        new = edit_words(old, said)
+        if new == old:
+            pyautogui.hotkey("ctrl", "end")
+            show("Those words are not there")
+            return True
+        if new:
+            pyperclip.copy(new)
+            pyautogui.hotkey("ctrl", "v")
+        else:
+            pyautogui.press("backspace")
+        context["typed"] = new
+    else:  # other apps: only what was typed by Workin, with the cursor still at its end
+        new = edit_words(typed, said)
+        if not typed or new == typed:
+            show("I can only remove words that I typed here")
+            return True
+        same = len(os.path.commonprefix([typed, new]))
+        for _ in range(len(typed) - same):
+            pyautogui.press("backspace")
+        if new[same:]:
+            pyperclip.copy(new[same:])
+            pyautogui.hotkey("ctrl", "v")
+        context["typed"] = new
+    show("Done: " + said)
+    return True
 
 
 def safe_instant(*hearings):
@@ -1876,11 +2013,18 @@ def transcriber():
                         box["seconds"] = len(audio.frame_data) / (audio.sample_rate * audio.sample_width)
                         ui(box["hear"], hindi, eng)
                 continue
+            if not hindi and not eng:
+                continue  # noise, no words: nothing to do
+            if time.time() - closed["at"] < 4 and any(
+                    t.strip(" .,!?।").lower() in YES | NO | SEND_WORDS for t in hindi[:1] + eng[:1]):
+                continue  # it was meant for the popup that just closed
             text, english = choose_text(hindi, eng), (eng or [""])[0]
             if teach(text) or teach(english):
                 continue
             show("Heard: " + text)
             command = quick_command(text) or quick_command(english)
+            if command != "stop" and current is None and app_backspace(text, english):
+                continue
             if command != "stop" and clear_request(text, english):
                 continue
             if command != "stop" and save_project(text, english):
@@ -1912,7 +2056,7 @@ def transcriber():
                 spoken.put((stops, text, english, guesses))
         except Exception as e:  # listening must go on whatever happens
             log_error(e)
-            show("Something went wrong, please say it again")
+            show(f"Error: {type(e).__name__}: {e}"[:110])
 
 
 def toggle_mic(button):
@@ -1997,6 +2141,7 @@ def listen(recogniser, alive):
                     if dialogs and dialogs[-1]["typing"] and not muted["on"]:
                         dictate(source, recogniser, alive, dialogs[-1])
                         continue
+                    recogniser.phrase_threshold = 0.1 if dialogs else 0.3
                     try:
                         audio = recogniser.listen(source, timeout=1, phrase_time_limit=3 if dialogs else 8)
                     except sr.WaitTimeoutError:
